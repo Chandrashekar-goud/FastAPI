@@ -1,6 +1,6 @@
 # Grainger Inventory Intelligence — POC
 
-AI-powered inventory Q&A using **FastAPI + MCP + Groq (Llama 3.1 8B)**.  
+AI-powered inventory Q&A using **FastAPI + MCP + Groq (Llama 3.3 70B)**.
 Ask natural-language questions about stock levels, suppliers, and purchase orders
 across 5 simulated Grainger distribution centers.
 
@@ -9,16 +9,16 @@ across 5 simulated Grainger distribution centers.
 ## Architecture at a Glance
 
 ```
-demo_ui.html (browser)
+static/demo_ui.html (browser)
        │  POST /chat
        ▼
-  FastAPI (main.py)
+  FastAPI (src/grainger_poc/)
        │  tool-calling loop
        ▼
   MCP Tools (mcp_server.py)   ←→   SQLite DB (grainger.db)
        │  tool results
        ▼
-  Groq API – Llama 3.1 8B
+  Groq API – Llama 3.3 70B
        │  natural language answer
        ▼
   FastAPI response → browser
@@ -36,7 +36,7 @@ demo_ui.html (browser)
 
 ---
 
-## Setup (one-time, ~5 minutes)
+## Setup (one-time)
 
 ### 1. Clone / create the project folder
 
@@ -60,6 +60,12 @@ venv\Scripts\activate
 ### 3. Install dependencies
 
 ```bash
+pip install -e .
+```
+
+Or without editable install:
+
+```bash
 pip install -r requirements.txt
 ```
 
@@ -76,12 +82,13 @@ Get a free key at **https://console.groq.com** (takes ~60 seconds, no credit car
 ```
 GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxx
 DATABASE_URL=sqlite:///./grainger.db
+MCP_BASE_URL=http://localhost:8001/sse
 ```
 
 ### 5. Seed the database
 
 ```bash
-python seed_data.py
+python scripts/seed_data.py
 ```
 
 Expected output:
@@ -108,20 +115,20 @@ Seeded 40 purchase orders.
 ### Start the FastAPI server
 
 ```bash
-python main.py
+python -m grainger_poc
 ```
 
-Or with auto-reload during development:
+Or with uvicorn directly:
 
 ```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn grainger_poc:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Server starts at: **http://localhost:8000**
 
 ### Open the demo UI
 
-Open `demo_ui.html` directly in your browser (double-click the file, or drag it into Chrome/Firefox). No extra server needed — it's a single HTML file.
+Browse to **http://localhost:8000/static/demo_ui.html** to use the chat interface.
 
 ---
 
@@ -180,20 +187,20 @@ Suggested flow for a 10-minute demo:
 
 1. **Open the UI** — show the 5 warehouses and categories in the side panels
 
-2. **First query** (simple, impactful):  
-   *"Which items in the Chicago warehouse are below reorder point?"*  
+2. **First query** (simple, impactful):
+   *"Which items in the Chicago warehouse are below reorder point?"*
    → Shows tool call, real data, natural language summary
 
-3. **Warehouse health**:  
-   *"Give me a health summary for the Atlanta warehouse"*  
+3. **Warehouse health**:
+   *"Give me a health summary for the Atlanta warehouse"*
    → Shows percentage scores, critical count by category
 
-4. **Cross-warehouse**:  
-   *"How many safety gloves do we have across all warehouses?"*  
+4. **Cross-warehouse**:
+   *"How many safety gloves do we have across all warehouses?"*
    → Shows the product lookup tool, warehouse breakdown
 
-5. **Supplier intelligence**:  
-   *"How reliable is Honeywell as a supplier?"*  
+5. **Supplier intelligence**:
+   *"How reliable is Honeywell as a supplier?"*
    → Shows reliability score, PO history
 
 6. **Point to the Audit Trail** (right panel) — every query logged with tool name and latency
@@ -205,15 +212,36 @@ Suggested flow for a 10-minute demo:
 ## Project Structure
 
 ```
-grainger_poc/
-├── main.py          # FastAPI app, /chat endpoint, Groq integration
-├── mcp_server.py    # All MCP tool definitions
-├── models.py        # SQLAlchemy ORM models (6 tables)
-├── database.py      # SQLite engine + session factory
-├── seed_data.py     # Generates 50 products × 5 warehouses of realistic data
-├── demo_ui.html     # Single-file browser chat UI (no build step)
-├── requirements.txt
-└── .env.example
+FastAPI/
+├── pyproject.toml                  # PEP 621 project metadata
+├── requirements.txt                # Pinned deps (mirrors pyproject.toml)
+├── README.md
+├── .env.example                    # Template for env vars
+├── .gitignore
+├── grainger.db                     # SQLite database (runtime artifact)
+│
+├── scripts/
+│   └── seed_data.py                # Database seeding script
+│
+├── static/
+│   └── demo_ui.html                # Browser UI served at /static/
+│
+└── src/
+    └── grainger_poc/
+        ├── __init__.py             # Exports `app` for uvicorn
+        ├── __main__.py             # `python -m grainger_poc`
+        ├── app.py                  # App factory: lifespan, CORS, routers, static
+        ├── config.py               # Pydantic BaseSettings
+        ├── database.py             # Engine, SessionLocal, get_db, init_db
+        ├── models.py               # 6 SQLAlchemy ORM models
+        ├── schemas/
+        │   └── chat.py             # ChatRequest, ChatResponse
+        ├── routers/
+        │   ├── chat.py             # POST /chat, GET /health
+        │   └── inventory.py        # GET /warehouses, /products, /inventory, /query-logs
+        └── services/
+            ├── mcp_client.py       # call_mcp_tool()
+            └── llm.py              # TOOLS_SCHEMA, SYSTEM_PROMPT, chat_with_tools()
 ```
 
 ---
@@ -237,10 +265,10 @@ The MCP tool definitions require **zero changes** — only the infrastructure ar
 
 ## Troubleshooting
 
-**`ModuleNotFoundError`** — Make sure your venv is activated (`source venv/bin/activate`)
+**`ModuleNotFoundError`** — Make sure your venv is activated and run `pip install -e .` from the project root
 
 **`AuthenticationError` from Groq** — Check your `.env` file has a valid `GROQ_API_KEY`
 
-**UI shows "Could not connect to API"** — Make sure `python main.py` is running on port 8000
+**UI shows "Could not connect to API"** — Make sure the server is running on port 8000
 
-**Empty responses** — Run `python seed_data.py` first to populate the database
+**Empty responses** — Run `python scripts/seed_data.py` first to populate the database

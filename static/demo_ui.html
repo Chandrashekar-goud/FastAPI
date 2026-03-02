@@ -383,6 +383,12 @@
     sendMessage();
   }
 
+  function escapeHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
   function addMessage(role, content, toolCalled, latencyMs) {
     // Remove intro message if present
     const intro = document.querySelector('.intro-msg');
@@ -393,13 +399,16 @@
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    bubble.innerHTML = content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    // Escape HTML first, then apply markdown bold
+    const safe = escapeHtml(content);
+    bubble.innerHTML = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
     div.appendChild(bubble);
 
     if (role === 'assistant' && toolCalled) {
       const tag = document.createElement('div');
       tag.className = 'tool-tag';
-      tag.innerHTML = `<span class="fn">fn</span> ${toolCalled} · ${latencyMs}ms`;
+      const safeTool = escapeHtml(toolCalled);
+      tag.innerHTML = `<span class="fn">fn</span> ${safeTool} · ${latencyMs}ms`;
       div.appendChild(tag);
     }
 
@@ -425,9 +434,11 @@
     if (queryCount === 1) queryLog.innerHTML = '';
     const entry = document.createElement('div');
     entry.className = 'log-entry';
+    const truncated = query.slice(0, 50) + (query.length > 50 ? '…' : '');
+    const safeTool = tool ? `fn:${escapeHtml(tool)}` : 'no tool';
     entry.innerHTML = `
-      <div class="log-query">"${query.slice(0, 50)}${query.length > 50 ? '…' : ''}"</div>
-      <div class="log-meta">${tool ? `fn:${tool}` : 'no tool'} · ${latency}ms</div>
+      <div class="log-query">"${escapeHtml(truncated)}"</div>
+      <div class="log-meta">${safeTool} · ${latency}ms</div>
     `;
     queryLog.prepend(entry);
   }

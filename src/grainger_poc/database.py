@@ -1,19 +1,15 @@
 """
-database.py — SQLite connection + session factory
+database.py — SQLite engine, session factory, and FastAPI dependency
 """
 
-import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from dotenv import load_dotenv
-from models import Base
 
-load_dotenv()
-
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./grainger.db")
+from grainger_poc.config import settings
+from grainger_poc.models import Base
 
 engine = create_engine(
-    DATABASE_URL,
+    settings.database_url,
     connect_args={"check_same_thread": False},  # needed for SQLite
     echo=False,
 )

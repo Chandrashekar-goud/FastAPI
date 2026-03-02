@@ -5,7 +5,7 @@ models.py — SQLAlchemy ORM models for Grainger Inventory Intelligence POC
 from datetime import datetime
 from sqlalchemy import (
     Boolean, Column, DateTime, Date, Float, Integer,
-    String, Text, ForeignKey, Enum, create_engine
+    String, Text, ForeignKey, Enum,
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 import enum

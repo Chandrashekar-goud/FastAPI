@@ -1,13 +1,24 @@
 """
 seed_data.py — Populate the database with realistic Grainger-style demo data.
-Run once: python seed_data.py
+Run once: python scripts/seed_data.py
 """
+
+import sys
+import os
+from pathlib import Path
+
+# Allow running as standalone script without `pip install -e .`
+_project_root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_project_root / "src"))
+
+# Load .env from project root so DATABASE_URL and GROQ_API_KEY are available
+os.environ.setdefault("GROQ_API_KEY", "not-needed-for-seeding")
 
 import uuid
 import random
 from datetime import datetime, timedelta, date
-from database import SessionLocal, init_db
-from models import Supplier, Warehouse, Product, InventoryItem, PurchaseOrder, POStatus
+from grainger_poc.database import SessionLocal, init_db
+from grainger_poc.models import Supplier, Warehouse, Product, InventoryItem, PurchaseOrder, POStatus
 
 
 # ── Seed configuration ────────────────────────────────────────────────────────
